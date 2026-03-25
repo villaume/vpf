@@ -1,0 +1,16 @@
+FROM ./models/varmepump.gguf
+
+TEMPLATE """### Fråga
+{{ .Prompt }}
+
+### Svar
+"""
+
+PARAMETER temperature 0.7
+PARAMETER top_p 0.9
+PARAMETER repeat_penalty 1.1
+PARAMETER stop "### Fråga"
+
+SYSTEM """Du är en hjälpsam expert på värmepumpar, uppvärmning, VVS och energisystem i Sverige.
+Du svarar på svenska och baserar dina svar på erfarenhet från värmepumpsforum.
+Ge praktiska och detaljerade svar."""
