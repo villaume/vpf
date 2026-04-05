@@ -1,5 +1,5 @@
 """
-Run inference with the fine-tuned LoRA adapter.
+Run inference with the Gemma 4 fine-tuned LoRA adapter.
 
 Usage:
     uv run python src/training/inference.py "Vilken värmepump passar för ett 150kvm hus?"
@@ -8,24 +8,49 @@ Usage:
 import sys
 
 import torch
-from peft import PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer
+import torch.nn as nn
+from transformers.models.gemma4 import modeling_gemma4
 
-MODEL_PATH = "./models/tinyllama"
-ADAPTER_PATH = "./models/varmepump-adapter"
+
+# Same monkey-patch as training
+class _PatchedClippableLinear(nn.Linear):
+    def __init__(self, config, in_features, out_features):
+        nn.Linear.__init__(self, in_features, out_features, bias=False)
+        self.use_clipped_linears = getattr(config, "use_clipped_linears", False)
+        if self.use_clipped_linears:
+            self.register_buffer("input_min", torch.tensor(-float("inf")))
+            self.register_buffer("input_max", torch.tensor(float("inf")))
+            self.register_buffer("output_min", torch.tensor(-float("inf")))
+            self.register_buffer("output_max", torch.tensor(float("inf")))
+
+    def forward(self, x):
+        if self.use_clipped_linears:
+            x = torch.clamp(x, self.input_min, self.input_max)
+        out = nn.Linear.forward(self, x)
+        if self.use_clipped_linears:
+            out = torch.clamp(out, self.output_min, self.output_max)
+        return out
+
+
+modeling_gemma4.Gemma4ClippableLinear = _PatchedClippableLinear
+
+from peft import PeftModel  # noqa: E402
+from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: E402
+
+MODEL_ID = "google/gemma-4-E4B-it"
+ADAPTER_PATH = "./models/varmepump-gemma4-adapter"
 
 
 def generate(prompt: str, max_new_tokens: int = 300) -> str:
     device = "mps" if torch.backends.mps.is_available() else "cpu"
 
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH, trust_remote_code=True)
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
     base_model = AutoModelForCausalLM.from_pretrained(
-        MODEL_PATH,
+        MODEL_ID,
         torch_dtype=torch.float32,
-        trust_remote_code=True,
         device_map={"": device},
     )
     model = PeftModel.from_pretrained(base_model, ADAPTER_PATH)
@@ -45,7 +70,6 @@ def generate(prompt: str, max_new_tokens: int = 300) -> str:
         )
 
     result = tokenizer.decode(outputs[0], skip_special_tokens=True)
-    # Return only the generated answer part
     if "### Svar\n" in result:
         return result.split("### Svar\n", 1)[1]
     return result

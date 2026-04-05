@@ -20,3 +20,6 @@ dependencies = [
 serve = [
     "llama-cpp-python>=0.2",
 ]
+cuda = [
+    "bitsandbytes>=0.45",
+]

@@ -5,3 +5,5 @@ data/raw/
 models/
 *.gguf
 .DS_Store
+data/processed/qa_pairs.jsonl
+data/processed/qa_pairs.jsonl
