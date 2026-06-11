@@ -41,13 +41,12 @@ MODEL_ID = "google/gemma-4-E4B-it"
 ADAPTER_PATH = "./models/varmepump-gemma4-adapter"
 
 
-def generate(prompt: str, max_new_tokens: int = 300) -> str:
+def load_model():
+    """Load the base model + LoRA adapter once, to reuse across prompts."""
     device = "mps" if torch.backends.mps.is_available() else "cpu"
-
     tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
-
     base_model = AutoModelForCausalLM.from_pretrained(
         MODEL_ID,
         torch_dtype=torch.float32,
@@ -55,6 +54,13 @@ def generate(prompt: str, max_new_tokens: int = 300) -> str:
     )
     model = PeftModel.from_pretrained(base_model, ADAPTER_PATH)
     model.eval()
+    return model, tokenizer
+
+
+def generate(prompt: str, model=None, tokenizer=None, max_new_tokens: int = 300) -> str:
+    if model is None or tokenizer is None:
+        model, tokenizer = load_model()
+    device = next(model.parameters()).device
 
     formatted = f"### Fråga\n{prompt}\n\n### Svar\n"
     inputs = tokenizer(formatted, return_tensors="pt").to(device)
