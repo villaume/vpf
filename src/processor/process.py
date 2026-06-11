@@ -23,6 +23,12 @@ MAX_CONTEXT_POSTS = 5  # limit conversation length for training
 
 def clean_text(text: str) -> str:
     """Clean forum post text."""
+    # Strip SMF quote blocks: "Citat från: <user> skrivet <date>:" + the quoted
+    # lines that follow. Without these the model stops learning to quote others.
+    text = re.sub(
+        r"Citat från:.*?skrivet.*?\n(?:.*\n)*?(?=\n|$)", "", text, flags=re.IGNORECASE
+    )
+    text = re.sub(r"^Citat från:.*$", "", text, flags=re.MULTILINE | re.IGNORECASE)
     # Remove excessive whitespace
     text = re.sub(r"\n{3,}", "\n\n", text)
     text = re.sub(r" {2,}", " ", text)
@@ -45,20 +51,21 @@ def topic_to_conversation(topic: dict) -> dict | None:
     if len(question_post) < 20:
         return None
 
-    # Collect answer posts (skip very short ones)
-    answers = []
-    for post in posts[1:MAX_CONTEXT_POSTS + 1]:
-        cleaned = clean_text(post["text"])
-        if len(cleaned) >= MIN_ANSWER_LENGTH:
-            author = post.get("author", "Anonym")
-            answers.append(f"{author}: {cleaned}")
-
-    if not answers:
+    # Pick a SINGLE clean answer (no usernames, no thread structure) so the model
+    # learns to answer as one expert rather than to role-play a forum thread.
+    # Longest substantive reply is a decent proxy for the most complete answer.
+    candidates = [
+        clean_text(post["text"])
+        for post in posts[1:]
+        if len(clean_text(post["text"])) >= MIN_ANSWER_LENGTH
+    ]
+    if not candidates:
         return None
+    answer = max(candidates, key=len)
 
     # Format as instruction-following conversation
     prompt = f"Fråga: {title}\n\n{question_post}"
-    response = "\n\n---\n\n".join(answers)
+    response = answer
 
     return {
         "text": f"### Fråga\n{prompt}\n\n### Svar\n{response}",

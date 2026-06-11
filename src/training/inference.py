@@ -43,13 +43,18 @@ ADAPTER_PATH = "./models/varmepump-gemma4-adapter"
 
 def load_model():
     """Load the base model + LoRA adapter once, to reuse across prompts."""
-    device = "mps" if torch.backends.mps.is_available() else "cpu"
+    if torch.cuda.is_available():
+        device = "cuda"
+    elif torch.backends.mps.is_available():
+        device = "mps"
+    else:
+        device = "cpu"
     tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
     base_model = AutoModelForCausalLM.from_pretrained(
         MODEL_ID,
-        torch_dtype=torch.float32,
+        dtype=torch.bfloat16,  # bf16 inference: ~half the memory of fp32, fits 32GB, faster
         device_map={"": device},
     )
     model = PeftModel.from_pretrained(base_model, ADAPTER_PATH)
