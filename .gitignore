@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+
+# Scraped forum data and trained weights are NOT redistributed (see README).
+data/
+models/
+*.gguf
+
+# Local secrets
+.env
