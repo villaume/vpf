@@ -9,7 +9,9 @@ dependencies = [
     "lxml>=5.0",
     "tqdm>=4.66",
     "torch>=2.11.0",
-    "transformers>=5.3.0",
+    # Gemma 4 (gemma4 architecture) is not in any PyPI release yet — only on
+    # transformers main. Pinned to a commit known to include Gemma4ForConditionalGeneration.
+    "transformers @ git+https://github.com/huggingface/transformers.git@e524671628a524f0a330e2a7b448178219ad92e5",
     "peft>=0.18.1",
     "datasets>=4.8.4",
     "accelerate>=1.13.0",

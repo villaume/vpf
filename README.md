@@ -46,6 +46,10 @@ Gemma 4 E4B is a small MoE with strong Swedish support; the 4-bit QLoRA setup
 fits comfortably in ~10 GB of unified memory. `train.py` monkey-patches
 `Gemma4ClippableLinear` so PEFT recognises it as a LoRA-targetable `nn.Linear`.
 
+> **Note:** Gemma 4 (`gemma4` architecture) is new enough that it isn't in a
+> tagged `transformers` release yet — `pyproject.toml` pins `transformers` to a
+> `main` commit that includes it, so `uv sync` builds transformers from git.
+
 ## Usage
 
 ```bash
@@ -69,14 +73,37 @@ ollama create varmepump -f src/serving/Modelfile
 ollama run varmepump
 ```
 
-## Example
+## Training on Modal (cloud GPU)
+
+QLoRA's 4-bit path needs bitsandbytes, which is CUDA-only — so the fine-tune
+can't run on Apple Silicon (MPS falls back to float32, and a multimodal Gemma 4
+won't fit in 32 GB). `src/training/modal_train.py` lifts the **unchanged**
+`train.py` onto a [Modal](https://modal.com) A100 and runs it there; the trained
+adapter lands on a Modal Volume and is pulled back to `models/`.
+
+```bash
+uv pip install modal
+modal token new
+modal secret create huggingface HF_TOKEN=hf_...   # token with Gemma access
+modal run src/training/modal_train.py             # ~30–90 min on an A100-80GB
+modal volume get vpf-adapter varmepump-gemma4-adapter ./models/
+```
+
+Nothing in `train.py` changes between laptop and cloud — Modal just supplies the
+CUDA box, so the same code that falls back to float32 on MPS takes its real
+4-bit QLoRA branch on the A100.
+
+## Examples
+
+Real Swedish Q&A from the fine-tuned model:
 
 > **Fråga:** Vilken värmepump passar för ett 150 kvm hus?
 >
-> **Svar:** _<!-- paste a real transcript from `ollama run varmepump` here -->_
+> **Svar:** _<!-- paste real inference.py / `ollama run` output here -->_
 
-<!-- The answer above is intentionally left for a real model run rather than
-     fabricated. Generate it locally and paste it in. -->
+<!-- Answers are left for real model runs rather than fabricated. Once the
+     adapter is trained, run inference.py and paste a few representative
+     question/answer pairs here. -->
 
 ## Data & ethics
 
