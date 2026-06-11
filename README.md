@@ -95,15 +95,11 @@ CUDA box, so the same code that falls back to float32 on MPS takes its real
 
 ## Examples
 
-Real Swedish Q&A from the fine-tuned model:
-
-> **Fråga:** Vilken värmepump passar för ett 150 kvm hus?
->
-> **Svar:** _<!-- paste real inference.py / `ollama run` output here -->_
-
-<!-- Answers are left for real model runs rather than fabricated. Once the
-     adapter is trained, run inference.py and paste a few representative
-     question/answer pairs here. -->
+_Transcripts will be added once the clean-data retrain (v2) is verified —
+generate them with `modal run src/training/modal_train.py::run_examples`. See
+[PLAN.md](PLAN.md) for the current honest status (v1 learned the domain but
+the forum-style data made it role-play threads; fixed in `process.py`, retrain
+pending)._
 
 ## Data & ethics
 
