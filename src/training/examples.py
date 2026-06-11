@@ -9,7 +9,7 @@ Usage (after the adapter is trained and pulled into ./models/):
     uv run python -m src.training.examples > out.md   # or capture to a file
 """
 
-from training.inference import generate, load_model
+from .inference import generate, load_model
 
 QUESTIONS = [
     # sizing
@@ -23,19 +23,23 @@ QUESTIONS = [
 ]
 
 
-def main() -> None:
-    model, tokenizer = load_model()
-    print("## Examples\n")
-    print("Real Swedish Q&A from the fine-tuned model:\n")
+def build_markdown(model, tokenizer) -> str:
+    """Run every question and return a README-ready '## Examples' block."""
+    out = ["## Examples", "", "Real Swedish Q&A from the fine-tuned model:", ""]
     for q in QUESTIONS:
         answer = generate(q, model, tokenizer).strip()
         lines = answer.splitlines() or [""]
-        print(f"> **Fråga:** {q}")
-        print(">")
-        print(f"> **Svar:** {lines[0]}")
-        for line in lines[1:]:  # keep multi-line answers inside the blockquote
-            print(f"> {line}")
-        print()
+        out.append(f"> **Fråga:** {q}")
+        out.append(">")
+        out.append(f"> **Svar:** {lines[0]}")
+        out += [f"> {line}" for line in lines[1:]]  # keep multi-line answers quoted
+        out.append("")
+    return "\n".join(out)
+
+
+def main() -> None:
+    model, tokenizer = load_model()
+    print(build_markdown(model, tokenizer))
 
 
 if __name__ == "__main__":

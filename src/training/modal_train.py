@@ -72,6 +72,27 @@ def train():
     print("Adapter committed to the 'vpf-adapter' volume.")
 
 
+@app.function(
+    gpu="A100-40GB",
+    timeout=30 * 60,
+    secrets=[modal.Secret.from_name("huggingface")],
+    volumes={"/root/.cache/huggingface": hf_cache, "/root/vpf/models": adapter_vol},
+)
+def examples() -> str:
+    """Run the curated questions on the GPU (adapter from the Volume) and return
+    README-ready markdown — no local download, no 32 GB squeeze."""
+    import os
+    import sys
+
+    os.chdir("/root/vpf")  # so inference.ADAPTER_PATH "./models/..." hits the Volume
+    sys.path.insert(0, "/root/vpf/src")
+    from training.examples import build_markdown
+    from training.inference import load_model
+
+    model, tokenizer = load_model()
+    return build_markdown(model, tokenizer)
+
+
 @app.local_entrypoint()
 def main():
     train.remote()
@@ -79,3 +100,9 @@ def main():
         "Done. Pull the adapter with:\n"
         "  modal volume get vpf-adapter varmepump-gemma4-adapter ./models/"
     )
+
+
+@app.local_entrypoint()
+def run_examples():
+    # Verify on Modal: modal run src/training/modal_train.py::run_examples
+    print(examples.remote())
