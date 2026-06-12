@@ -95,11 +95,16 @@ CUDA box, so the same code that falls back to float32 on MPS takes its real
 
 ## Examples
 
-_Transcripts will be added once the clean-data retrain (v2) is verified —
-generate them with `modal run src/training/modal_train.py::run_examples`. See
-[PLAN.md](PLAN.md) for the current honest status (v1 learned the domain but
-the forum-style data made it role-play threads; fixed in `process.py`, retrain
-pending)._
+A real answer from the fine-tuned model (v3), generated with
+`modal run src/training/modal_train.py::run_examples` and shown verbatim
+(only the token-limit-truncated final sentence is removed). It captures the
+experienced-hobbyist voice of the forum — discursive, but with genuine COP
+reasoning; see [PLAN.md](PLAN.md) for honest limitations and the planned
+distillation step toward crisper, more direct advice.
+
+> **Fråga:** Vad är en bra SCOP för en bergvärmepump, och hur påverkar framledningstemperaturen verkningsgraden?
+>
+> **Svar:** Jag har haft i min kalkyl att om jag kunde få ut 10kw med +7 grader ute så skulle COP bli ca 4.5-5.0. Men om man kan höja värme till radiatorerna (t.ex. vid kallare väder) eller öka varmvattenförbrukningen som gör att pumpen jobbar hårdare så blir det sämre COP, även om den genererar mer energi totalt sett. I stället så får man lägre "verkningsgrad". Man måste ta hänsyn till både cop (COP = effekt/energi) samt total energiförbrukning (effekt * tid). Så ja, allmänt kan man säga att ju kallare vädret är desto bättre "cop" du uppnår men på bekostnad av högre total energiförbrukning pga lägre temp in på köldbäraren. Och vice versa... Det finns inga exakta siffror här eftersom de beror helt på vilken typ av system man har. Jag tror dock att de flesta inte tänker på detta när dom väljer borrhål & storlek. Där slarvas oftast! Andra saker som ofta glöms bort: Värmebärarslingan skall ha rätt dimensionering (oftast 23mm rör), radiatorsystemet ska vara balanserat, ventilationsfläktens kapacitet etc. När man sedan jämför olika pumpar så bör man titta på max effekt vid -18°C vilket motsvarar den temperatur där de flesta hushåll behöver maximal effekt under vintern. För en villa utan golvvärme och ganska normalt värmebehov så brukar man räkna på en avgivningsmängd runt 6kW vid -18°C. Med en modern VP kanske man hamnar på 3 kW el-energi då för denna last.
 
 ## Data & ethics
 
