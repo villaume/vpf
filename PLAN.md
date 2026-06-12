@@ -7,38 +7,58 @@ instruction data → QLoRA fine-tune Gemma 4 E4B on a Modal A100 → serve
 (GGUF/Ollama, or inference back on Modal). Both training and inference run on
 Modal; local bf16 inference works on Apple Silicon but is heavy.
 
-**v1 (first fine-tune): real domain knowledge, wrong format.** The model learned
-genuine Swedish heat-pump expertise — sensible answers on sizing (kW for a given
-house), COP vs framledningstemperatur, and defrost/icing diagnostics. But it
-learned to *role-play a forum thread*: emitting usernames, `---` separators,
-quoted replies, and occasional drift into English. Cause: the data pipeline
-concatenated multiple forum posts (with author prefixes) into each training
-answer, so the model correctly learned what it was shown.
+The fine-tune went through three rounds:
 
-**Fix applied (retrain pending).** `process.py` now builds one clean,
-single-voice answer per thread — no usernames, quote blocks stripped. The
-regenerated corpus is clean (`---` separators down from thousands to ~35). The
-immediate next step (v2) is to retrain on this data; it has **not run yet**, so
-any current weights still show the v1 forum-style behaviour. (Weights are
-git-ignored regardless — see README "Data & ethics".)
+- **v1** learned real Swedish heat-pump expertise (sizing in kW, COP vs
+  framledningstemperatur, defrost diagnostics) but *role-played a forum thread* —
+  usernames, `---` separators, quoted replies, English drift. Cause: the data
+  pipeline concatenated multiple posts (with author prefixes) into each answer.
+- **v2** trained on single-voice data (`process.py` now takes one clean answer per
+  thread, no usernames, quotes stripped). The forum role-play disappeared and it
+  stayed in Swedish — but the "longest post = answer" heuristic sometimes surfaced
+  the asker's own question instead of an answer.
+- **v3** added answer-selection (skip question-shaped posts) + sign-off stripping +
+  an inference stop-sequence. Some answers are now genuinely expert (COP/SCOP
+  reasoning, dimensioning); others are still experience-shares rather than crisp
+  advice.
+
+**The ceiling (the real finding):** fine-tuning on *raw forum posts* produces a
+model that speaks in the forum's voice — experiential, hedged, occasionally
+anecdotal. That is faithful to the data, not a training bug, and more epochs or
+better post-selection won't escape it. Getting a crisp *advisor* requires changing
+the **data**, not the training — see "Next version" below.
 
 ## Known limitations
-- v1 behaves as a forum-thread continuer, not a clean assistant (fixed in data, retrain pending).
+- Captures the forum's *voice* well; answers aren't always crisp, direct advice.
 - **No quantitative eval** — quality is judged by reading answers, not a metric. Honest gap.
-- "Best answer = longest post" is a crude heuristic; longest ≠ best.
-- The base model can still drift to English or repeat; not yet mitigated.
+- "Best answer = longest declarative post" is still a heuristic; it improves on
+  longest-overall but doesn't guarantee the *best* answer.
 - Can't train on a 32 GB Mac (float32 MPS won't fit); Modal is the compute path.
 
-## Next steps (near-term)
-1. **Retrain v2** on the cleaned corpus (2 epochs likely enough), verify with
-   `modal run src/training/modal_train.py::run_examples`, paste a real transcript
-   into the README.
-2. **Curb drift**: stop sequence on `### Fråga` / username patterns; drop answers
-   with a high English-word ratio in `process.py`.
-3. **A small honest eval**: 15–20 held-out questions scored (LLM-judge or manual
-   1–5) so quality is a number, not a vibe.
-4. **Better answer selection**: prefer substance signals (length + technical
-   keywords) over raw longest post.
+## Next version: distill threads into clean Q&A
+
+The way past the forum-voice ceiling is to change what we fine-tune on. Instead of
+raw posts, **rewrite each thread into one clean question→answer pair** with a strong
+model, then fine-tune on *that*:
+
+1. For each thread, prompt a capable model (e.g. a cloud tier) to extract the actual
+   advice and emit a single, direct answer — dropping persona, sign-offs, and
+   digressions.
+2. Grade/filter the distilled pairs: keep only threads that contain a real answer;
+   discard pure chatter.
+3. Fine-tune Gemma 4 on the distilled Q&A.
+
+This is the same teacher→student distillation idea as the
+[localmaxxing](https://github.com/villaume/localmaxxing) project, applied to a domain
+corpus: the raw fine-tune captures the *voice*; distillation captures the *answers*.
+It fixes the v3-style misfires at the source rather than patching them downstream.
+
+## Other near-term steps
+- **A small honest eval**: 15–20 held-out questions scored (LLM-judge or manual
+  1–5) so quality is a number, not a vibe.
+- **Ground the advisor in real data**: pair answers with the user's own consumption
+  (heat demand, COP curves) so sizing/recommendations are specific, not generic —
+  the vendor-neutral-advisor direction (see README).
 
 ## Stretch
 - **Larger Gemma 4 (26B MoE) on Modal** — a bigger GPU for a stronger model;
