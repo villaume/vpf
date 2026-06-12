@@ -35,6 +35,13 @@ def clean_text(text: str) -> str:
     # Remove common forum artifacts
     text = re.sub(r"Citera$", "", text, flags=re.MULTILINE)
     text = re.sub(r"^Gilla\s*\d*$", "", text, flags=re.MULTILINE)
+    # Strip sign-offs so the model doesn't learn to sign its answers
+    # ("mvh Stefan", "Mv Jöns", "//JonasB", "/Mathias"). The slash forms require a
+    # capitalised name to avoid eating "luft/vatten", "start/stopp", "kr/kWh".
+    text = re.sub(r"(?im)^[ \t]*(?:m\.?v\.?h\.?|mvh|hälsningar?|hälsn|vänligen)\b.*$", "", text)
+    text = re.sub(r"(?im)\bm\.?v\.?h\.?[ \t]+[\wåäöÅÄÖ]+[ \t]*$", "", text)
+    text = re.sub(r"(?m)\bMv[ \t]+[A-ZÅÄÖ][\wåäö]*[ \t]*$", "", text)
+    text = re.sub(r"(?m)(?:^|[ \t])/{1,2}[A-ZÅÄÖ][\wåäö]*[ \t]*$", "", text)
     return text.strip()
 
 

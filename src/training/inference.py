@@ -78,6 +78,9 @@ def generate(prompt: str, model=None, tokenizer=None, max_new_tokens: int = 300)
             top_p=0.9,
             repetition_penalty=1.1,
             do_sample=True,
+            # stop before the model fabricates a new thread turn / question block
+            stop_strings=["### Fråga", "### Svar"],
+            tokenizer=tokenizer,
         )
 
     result = tokenizer.decode(outputs[0], skip_special_tokens=True)
