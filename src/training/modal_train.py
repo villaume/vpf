@@ -95,9 +95,14 @@ def examples() -> str:
 
 @app.local_entrypoint()
 def main():
-    train.remote()
+    # spawn = fire-and-forget: the job runs fully server-side, so a dropped or
+    # killed client (laptop sleep, Ctrl-C, closing the terminal) can't cancel it.
+    # Pair with `modal run --detach` so the app persists after this returns.
+    call = train.spawn()
     print(
-        "Done. Pull the adapter with:\n"
+        f"Training launched server-side (call {call.object_id}).\n"
+        "It runs independently of this terminal — safe to close the laptop.\n"
+        "Watch it on modal.com; when it's done, pull the adapter with:\n"
         "  modal volume get vpf-adapter varmepump-gemma4-adapter ./models/"
     )
 
