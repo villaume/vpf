@@ -27,7 +27,7 @@ def build_markdown(model, tokenizer) -> str:
     """Run every question and return a README-ready '## Examples' block."""
     out = ["## Examples", "", "Real Swedish Q&A from the fine-tuned model:", ""]
     for q in QUESTIONS:
-        answer = generate(q, model, tokenizer).strip()
+        answer = generate(q, model, tokenizer, max_new_tokens=450).strip()
         lines = answer.splitlines() or [""]
         out.append(f"> **Fråga:** {q}")
         out.append(">")
