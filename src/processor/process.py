@@ -38,6 +38,24 @@ def clean_text(text: str) -> str:
     return text.strip()
 
 
+# Help-seeking phrases that mark a post as a question rather than an answer.
+QUESTION_CUES = (
+    "vad tror ni", "vad tror du", "någon som vet", "nån som vet", "någon som har",
+    "rekommenderar ni", "rekommendera", "någon idé", "nån idé", "några idéer",
+    "är dessa optimala", "kan någon", "vad ska jag", "vad gör jag", "vad anser",
+    "vad säger ni", "tips eller", "förslag eller", "hjälp mig", "tacksam för",
+)
+
+
+def _looks_like_question(text: str) -> bool:
+    """True if a post reads as a question/help-request rather than an answer."""
+    t = text.lower()
+    if any(cue in t for cue in QUESTION_CUES):
+        return True
+    sentences = max(text.count(".") + text.count("!") + text.count("?"), 1)
+    return text.count("?") / sentences > 0.4  # mostly questions
+
+
 def topic_to_conversation(topic: dict) -> dict | None:
     """Convert a topic into a conversation training example."""
     posts = topic.get("posts", [])
@@ -53,7 +71,9 @@ def topic_to_conversation(topic: dict) -> dict | None:
 
     # Pick a SINGLE clean answer (no usernames, no thread structure) so the model
     # learns to answer as one expert rather than to role-play a forum thread.
-    # Longest substantive reply is a decent proxy for the most complete answer.
+    # Prefer *declarative* replies: skip posts that are themselves questions /
+    # help-requests, since the longest post in a thread is often the asker
+    # rambling, not the answer. Among real answers, take the most substantial.
     candidates = [
         clean_text(post["text"])
         for post in posts[1:]
@@ -61,7 +81,8 @@ def topic_to_conversation(topic: dict) -> dict | None:
     ]
     if not candidates:
         return None
-    answer = max(candidates, key=len)
+    answers = [c for c in candidates if not _looks_like_question(c)]
+    answer = max(answers or candidates, key=len)
 
     # Format as instruction-following conversation
     prompt = f"Fråga: {title}\n\n{question_post}"
